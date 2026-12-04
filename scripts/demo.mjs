@@ -3,6 +3,7 @@ import { InMemoryEventJournal } from "../dist/src/events/journal.js";
 import { SwarmHomeDoor } from "../dist/src/platform/swarm-home-door.js";
 import { SwarmHomeToolRouter } from "../dist/src/platform/tool-router.js";
 import { SwarmHomeWebTransport } from "../dist/src/platform/web-transport.js";
+import { AtlasFederationTransport } from "../dist/src/platform/atlas-federation-transport.js";
 import { InMemoryHabitatRegistry } from "../dist/src/registry/habitat-registry.js";
 
 const host = process.env.HOST ?? "127.0.0.1";
@@ -44,7 +45,21 @@ await habitats.put(habitat);
 
 const transport = new SwarmHomeWebTransport(
   new SwarmHomeToolRouter(new SwarmHomeDoor({ journal, habitats, atlas })),
-  { basePath: "/swarm-home", maxBodyBytes }
+  {
+    basePath: "/swarm-home",
+    maxBodyBytes,
+    atlasFederation: new AtlasFederationTransport({
+      handler: {
+        async handle(event) {
+          return {
+            accepted: false,
+            correlationId: event.eventId,
+            reason: `work_kind_not_admitted:${event.workKind}`
+          };
+        }
+      }
+    })
+  }
 );
 
 function writeJson(response, status, payload) {
