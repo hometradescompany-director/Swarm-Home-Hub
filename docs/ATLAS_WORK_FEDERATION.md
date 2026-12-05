@@ -25,7 +25,12 @@ The ingress accepts an authenticated `atlas-event/v1` envelope whose
 Required fields:
 
 - `event_id`: non-empty string and federation correlation identity.
-- `occurred_at`: valid ISO-8601 timestamp.
+- `occurred_at`: explicit UTC timestamp in `YYYY-MM-DDTHH:mm:ssZ` or
+  `YYYY-MM-DDTHH:mm:ss.S{1,3}Z` form (one to three fractional digits).
+  Calendar dates and times must exist; offsets, missing seconds, extra precision,
+  trailing characters, and non-string values are rejected. Accepted strings are
+  preserved unchanged, not normalized in the parsed event. Invalid timestamps
+  receive the generic `400 invalid_request` response before handler dispatch.
 - `subject_ref`: non-empty string.
 - `source_sequence`: integer or null when present.
 - `work_kind`: non-empty string.
