@@ -66,3 +66,5 @@ export * from "./integrations/mcp/client.js";
 export * from "./integrations/execution-provider/adapters.js";
 
 export * from "./policy/federation-peer-qualification.js";
+
+export * from "./integrations/commons/environment.js";
