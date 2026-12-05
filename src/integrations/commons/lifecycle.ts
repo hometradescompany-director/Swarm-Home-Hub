@@ -1,8 +1,10 @@
 import { PubSimulator } from "./vendor/simulator.js";
+import { terminalFixtureHash, projectCommonsExitEvidence, type CommonsExitEvidence } from "./evidence.js";
 export type CommonsFixtureState = "active" | "ended" | "failed";
 export type CommonsFixtureView = Readonly<{ state: CommonsFixtureState; simulationOnly: true; auditVerified: boolean }>;
 export interface CommonsFixtureVisit {
   inspect(): CommonsFixtureView;
+  exitEvidence(capturedAt: string): CommonsExitEvidence | null;
   advance(ticks: number): Promise<CommonsFixtureView>;
   recover(): Promise<CommonsFixtureView>;
   withdraw(): Promise<CommonsFixtureView>;
@@ -37,6 +39,7 @@ export function createCommonsFixtureHarness(enabled = false) {
         const id = start.sessionId;
         let state: CommonsFixtureState = "active";
         let auditVerified = false;
+        let exitHash: string | null = null;
         let revoked = false;
         let queue: Promise<unknown> = Promise.resolve();
         const inspect = (): CommonsFixtureView => Object.freeze({ state, simulationOnly: true, auditVerified });
@@ -47,13 +50,17 @@ export function createCommonsFixtureHarness(enabled = false) {
               const result = await operation();
               if (!snapshot(result) || result.sessionId !== id) throw new Error("invalid snapshot");
               if (!result.active) {
-                auditVerified = result.modulationLevel === 0 && await simulator.verifyAudit(simulator.getReceipt(id));
+                const receipt = simulator.getReceipt(id);
+                auditVerified = result.modulationLevel === 0 && await simulator.verifyAudit(receipt);
+                exitHash = auditVerified ? terminalFixtureHash(receipt) : null;
+                auditVerified = exitHash !== null;
                 state = auditVerified ? "ended" : "failed";
               }
             } catch {
               try { await simulator.cancel(id); } catch { /* no verified exit */ }
               state = "failed";
               auditVerified = false;
+              exitHash = null;
             }
             return inspect();
           });
@@ -62,6 +69,9 @@ export function createCommonsFixtureHarness(enabled = false) {
         };
         const visit: CommonsFixtureVisit = Object.freeze({
           inspect,
+          exitEvidence(capturedAt: string) {
+            return state === "ended" && auditVerified && exitHash ? projectCommonsExitEvidence(exitHash, capturedAt) : null;
+          },
           advance(ticks: number) {
             if (!Number.isInteger(ticks) || ticks < 1 || ticks > 24) return Promise.resolve(inspect());
             return apply(() => simulator.advanceTicks(id, ticks));
