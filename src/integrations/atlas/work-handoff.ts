@@ -42,7 +42,7 @@ function nonEmptyString(value: unknown): value is string {
 function isIsoTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/.exec(value);
-  if (!match) return false;
+  if (!match || match[0] !== value) return false;
 
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return false;

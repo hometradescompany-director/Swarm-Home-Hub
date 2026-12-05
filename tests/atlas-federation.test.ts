@@ -132,6 +132,7 @@ describe("Atlas federation ingress", () => {
     ]) {
       const response = await web.handle(request({ ...validEvent, occurred_at }));
       expect(response.status).toBe(202);
+      expect(calls[calls.length - 1]?.occurredAt).toBe(occurred_at);
     }
 
     for (const occurred_at of [
@@ -143,12 +144,15 @@ describe("Atlas federation ingress", () => {
       "2026-10-05T00:00Z",
       "2026-10-05T00:00:00.1234Z",
       "2026-10-05T00:00:00Z trailing text",
+      "2026-10-05T00:00:00Z\n",
       "2026-10-05T00:00:00.12345678901234567890Z",
       null,
       1
     ]) {
       const response = await web.handle(request({ ...validEvent, occurred_at }));
       expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toEqual({ ok: false, error: "invalid_request" });
+      expect(calls).toHaveLength(4);
     }
 
     expect(calls).toHaveLength(4);
