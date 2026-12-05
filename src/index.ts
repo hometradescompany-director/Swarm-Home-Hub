@@ -70,3 +70,5 @@ export * from "./policy/federation-peer-qualification.js";
 export * from "./integrations/commons/environment.js";
 
 export * from "./integrations/commons/adapter.js";
+
+export * from "./integrations/commons/lifecycle.js";
