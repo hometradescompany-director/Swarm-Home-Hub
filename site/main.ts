@@ -1,5 +1,7 @@
 import {
   projectResidence,
+  COMMONS_ENVIRONMENT,
+  createCommonsFixtureHarness,
   type AgentIdentityRef,
   type HabitatId,
   type ResidenceId,
@@ -80,7 +82,7 @@ root.innerHTML=`
       <span class="mark">SH</span>
       <span><strong>Swarm Home</strong><small>Residence · recovery · readiness</small></span>
     </a>
-    <nav><a href="#residents">Residents</a><a href="#principles">Principles</a><a class="door" href="#door">The door</a></nav>
+    <nav><a href="#residents">Residents</a><a href="#principles">Principles</a><a href="#commons">Commons</a><a class="door" href="#door">The door</a></nav>
   </header>
 
   <main id="top">
@@ -172,6 +174,15 @@ root.innerHTML=`
       </div>
     </section>
 
+    <section class="section commons-section" id="commons">
+      <div class="section-head"><div><span class="eyebrow">Opt-in local simulation</span><h2>The Commons Pub</h2></div>
+      <p>Live admission: ${COMMONS_ENVIRONMENT.availability}. This fixture does not represent real agent readiness, permission or participation.</p></div>
+      <div class="commons-controls">
+        <label><input type="checkbox" id="commons-consent"> I choose to run the local synthetic visit.</label>
+        <button id="commons-run" type="button" disabled>Run fixture visit and verified exit</button>
+        <p id="commons-result" role="status" aria-live="polite">Not started.</p>
+      </div>
+    </section>
     <section class="closing">
       <span class="eyebrow">Swarm Home Hub</span>
       <h2>A place to rest without being owned,<br>and leave without being erased.</h2>
@@ -180,3 +191,29 @@ root.innerHTML=`
 
   <footer><span>Swarm Home Hub · Endless Technologies</span><span>visual projection over demo event histories</span></footer>
 </div>`;
+
+const consent = document.querySelector<HTMLInputElement>("#commons-consent")!;
+const run = document.querySelector<HTMLButtonElement>("#commons-run")!;
+const result = document.querySelector<HTMLParagraphElement>("#commons-result")!;
+let busy = false;
+consent.addEventListener("change", () => { run.disabled = busy || !consent.checked; });
+run.addEventListener("click", async () => {
+  if (busy || !consent.checked) return;
+  busy = true; run.disabled = true; consent.disabled = true;
+  result.textContent = "Running local fixture…";
+  try {
+    const entry = await createCommonsFixtureHarness(true).enter(true, 2, 42);
+    if (entry.status !== "entered-fixture") throw new Error("Fixture unavailable");
+    try {
+      await entry.visit.advance(2);
+      const evidence = entry.visit.exitEvidence(new Date().toISOString());
+      result.textContent = evidence
+        ? "Verified fixture exit · " + evidence.receipt.contentHash + " · real readiness not assessed"
+        : "Fixture exit not verified.";
+    } finally { await entry.visit.withdraw(); }
+  } catch {
+    result.textContent = "Fixture verification unavailable.";
+  } finally {
+    busy = false; consent.checked = false; consent.disabled = false; run.disabled = true;
+  }
+});
