@@ -26,6 +26,46 @@ For technical evaluation, architecture fit, and what a buyer can verify, see [do
 
 For bounded commercial engagement options, see [docs/COMMERCIAL.md](docs/COMMERCIAL.md).
 
+## Offline Android companion (A1)
+
+`android/` is an isolated native informational screen, not an integration with the
+hub, devices or accounts. It requests no permissions, has no networking or
+background service, and shows its version and unconnected state. It does not
+implement receipt handling, consent, connectivity, release signing or distribution.
+
+With JDK 17, Android SDK platform 35 and build tools 35.0.0 installed, run:
+
+```sh
+cd android
+./gradlew --no-daemon assembleDebug assembleDebugAndroidTest lintDebug
+"$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk
+```
+
+The instrumented startup and permission tests can be run on an explicitly
+selected **emulator** with `./gradlew connectedDebugAndroidTest`. Compiling those
+tests is not evidence that they ran. The debug workflow builds and lints only,
+rejects requested APK permissions, and retains the debug APK and a record of the
+actual checked-out commit, tool versions, SHA-256 and manifest inspection as a
+short-lived workflow artifact. It does not install or publish a release.
+
+The wrapper was generated with Gradle 8.9; its JAR SHA-256
+`498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17`
+and distribution SHA-256 in `gradle-wrapper.properties` match the
+[Gradle release checksums](https://gradle.org/release-checksums/).
+Android Gradle Plugin 8.7.3 and SDK/build tools 35 are pinned.
+
+Local evidence (2026-12-06, source based on commit
+`2ec3e4417666b654a45eb4ac43eed6d31a629d51` with A1 changes uncommitted):
+JDK 17.0.21.1 and SDK platform 35/build tools 35.0.0 were present. Gradle 8.9
+downloaded and its wrapper checksum matched, but `assembleDebug
+assembleDebugAndroidTest lintDebug` stopped at Android Gradle Plugin resolution:
+`dl.google.com` did not resolve. **No APK was built**, so no APK SHA-256 or
+manifest permission inspection is available from this attempt. No install or
+emulator test was performed (emulator binary absent; `adb devices` empty), and
+there is no physical-device evidence. `bun run check` passed with Bun 1.4.5
+(typecheck, 317 tests, and demo build). A successful workflow run must supply
+the missing APK evidence; do not treat this attempt as debug-build proof.
+
 ## Boundary
 
 Swarm Home Hub is **not Atlas**. It is a bounded system that consumes Atlas contracts.
