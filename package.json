@@ -22,7 +22,7 @@
     "demo:build": "rm -rf site-dist && mkdir -p site-dist && bun build site/main.ts --outdir site-dist --target browser && cp site/index.html site-dist/index.html"
   },
   "devDependencies": {
-    "playwright": "1.65.1",
+    "playwright": "1.65.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
