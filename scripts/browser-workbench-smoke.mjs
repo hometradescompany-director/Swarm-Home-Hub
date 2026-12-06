@@ -271,6 +271,50 @@ try {
     throw new Error("completion between polls was not rendered with its receipt controls");
   }
   await racePage.close();
+  // Prove the built Commons landing-page fixture, separately from the workbench.
+  const fixtureServer = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      const files = { "/": "index.html", "/main.js": "main.js", "/main.css": "main.css" };
+      if (request.method !== "GET" || !Object.hasOwn(files, path)) return new Response("Not found", { status: 404 });
+      return new Response(Bun.file(join(process.cwd(), "site-dist", files[path])));
+    }
+  });
+  try {
+    const fixture = await context.newPage();
+    const fixtureOrigin = `http://127.0.0.1:${fixtureServer.port}`;
+    await fixture.route("**/*", route =>
+      new URL(route.request().url()).origin === fixtureOrigin ? route.continue() : route.abort());
+    await fixture.goto(fixtureOrigin);
+    const nav = fixture.getByRole("link", { name: "Commons", exact: true });
+    const consent = fixture.getByRole("checkbox", { name: /I choose to run/ });
+    const run = fixture.getByRole("button", { name: /Run fixture visit/ });
+    const result = fixture.locator("#commons-result");
+    await nav.click();
+    if (!(await run.isDisabled()) || await consent.isChecked()) throw new Error("Commons must start opted out");
+    await consent.check();
+    if (await run.isDisabled()) throw new Error("Opt-in did not enable fixture");
+    await consent.uncheck();
+    if (!(await run.isDisabled())) throw new Error("Opt-out did not disable fixture");
+    await consent.check();
+    await run.click();
+    await fixture.getByText(/Verified fixture exit · [a-f0-9]{64} · real readiness not assessed/).waitFor();
+    if (!(await run.isDisabled()) || await consent.isChecked()) throw new Error("Consent was not reset");
+    await fixture.getByText(/Live admission: unavailable/).waitFor();
+    await fixture.setViewportSize({ width: 390, height: 844 });
+    if (!(await nav.isVisible())) throw new Error("Commons navigation hidden on mobile");
+    if (await fixture.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error("Commons landing page overflows on mobile");
+    await fixture.screenshot({ path: join(artifactDirectory, "commons-fixture-mobile.png"), fullPage: true });
+    await writeFile(join(artifactDirectory, "commons-fixture-check.json"), JSON.stringify({
+      simulationOnly: true, liveAdmission: "unavailable", consentReset: true,
+      result: await result.textContent(), chromium: browser.version()
+    }, null, 2));
+    await fixture.close();
+  } finally {
+    fixtureServer.stop(true);
+  }
   await context.close();
 } finally {
   if (browser) await browser.close().catch(() => undefined);
