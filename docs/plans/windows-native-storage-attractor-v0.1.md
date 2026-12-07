@@ -1,5 +1,7 @@
 # Windows native storage attractor — v0.1 feeder plan
-Status: proposed; implementation not authorized against physical media. Date: 2026-12-08 AEST.
+Status: proposed; bounded v0.1 implementation is present in `native/storage/`;
+physical media remains excluded from implementation and runtime activation.
+Date: 2026-12-08 AEST.
 
 ## Intent
 Give Swarm physical nodes a portable, inspectable storage layout dedicated to agent workloads, caches, evidence and continuity. Atlas owns canonical identity and governance; Swarm owns node-local execution and storage. Do not introduce a parallel canonical registry. Partition format means a versioned logical layout profile atop standard GPT and supported Windows filesystems, not a replacement boot format or proprietary filesystem. A custom filesystem/driver is explicitly deferred.
@@ -43,6 +45,18 @@ C — named pipe and periodic observer: integrate existing worker if present, id
 D — isolated simulator: file-backed synthetic geometry, deterministic plan replay, fixture corruption and interrupted write tests confined to designated temporary test files. Real VHDX attach/create is deferred to a separately reviewed lab slice. Test simulator cannot access any real disk or volume.
 E — continuity integration: map typed events/receipts to existing Swarm/Atlas contracts; local only by default; prove no duplicate canonical ownership, no secret exposure, no network requirement. Document policy gates, provenance and rollback (discard test artifacts only).
 F — future lab proposal, not execution: disposable VHDX in isolated VM, explicit target allowlist, verified backup/export, independent review, no system/boot/recovery disk. Any actual storage changes require separate target-specific authorization and recovery plan; physical partitioning remains out of scope.
+
+## Slice implementation boundary
+
+- A-E are implemented by the `native/storage/` projects and the pure TypeScript
+  continuity projection. The native test executable covers planner,
+  read-only-adapter, pipe, observer and isolated-simulator boundaries.
+- F remains documentation only in
+  `windows-native-storage-future-lab.md`; no VHDX, VM, attachment, formatting
+  or physical-disk implementation is present.
+- `docs/WINDOWS_STORAGE.md` is the published interoperability boundary.
+- No M6 reference was found outside this feeder plan. The executable reports
+  M6 compatibility as undefined and does not claim it.
 
 ## Acceptance
 Windows and non-Windows core tests, native Windows CI for adapter where available; report actual tests, failures and skipped paths separately. No host disk changes in tests. Golden receipts validate schema and canonical digest. Deny all unrecognized verbs and stale/mismatched snapshots. Verify operation limits, cancellation, permission refusal, no external networking and no secrets. Review dependency licenses and existing repository license before packaging; no unsolicited relicensing. Keep draft PR unmerged until review and CI. No release claims, production activation, or modification of boot records.
