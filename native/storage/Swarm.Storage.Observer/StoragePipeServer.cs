@@ -97,15 +97,6 @@ public sealed class StoragePipeServer
             CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
                 timeout.Token);
-        if (!AuthorizeCaller(pipe))
-        {
-            await WriteResponseAsync(
-                pipe,
-                Refusal("unknown", "unknown", "caller_not_authorized"),
-                linked.Token).ConfigureAwait(false);
-            return;
-        }
-
         byte[] payload;
         try
         {
@@ -300,20 +291,6 @@ public sealed class StoragePipeServer
             planRequest.Policy,
             _timeProvider.GetUtcNow());
         return Task.FromResult(Success(request, simulated, plan));
-    }
-
-    private static bool AuthorizeCaller(NamedPipeServerStream pipe)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return true;
-        }
-
-        string expected = OperatingSystem.IsWindows()
-            ? Environment.UserDomainName + "\\" + Environment.UserName
-            : string.Empty;
-        string actual = pipe.GetImpersonationUserName();
-        return StringComparer.OrdinalIgnoreCase.Equals(expected, actual);
     }
 
     private static StoragePipeResponse Success<T>(
