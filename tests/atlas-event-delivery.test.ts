@@ -53,7 +53,7 @@ describe("Atlas residence event delivery", () => {
       }
     };
 
-    const publisher = new AtlasResidenceEventPublisher(journal, sink, ledger);
+    const publisher = new AtlasResidenceEventPublisher(journal, sink, ledger, "fixture");
     await expect(
       publisher.deliverPending("2026-09-20T05:16:00.000Z")
     ).resolves.toEqual({
@@ -92,7 +92,7 @@ describe("Atlas residence event delivery", () => {
       }
     };
 
-    const publisher = new AtlasResidenceEventPublisher(journal, sink, ledger);
+    const publisher = new AtlasResidenceEventPublisher(journal, sink, ledger, "fixture");
     expect(await publisher.deliverPending("2026-09-20T05:16:00.000Z")).toMatchObject({
       failed: 1
     });
@@ -124,12 +124,68 @@ describe("Atlas residence event delivery", () => {
       }
     };
 
-    const publisher = new AtlasResidenceEventPublisher(journal, sink, ledger);
+    const publisher = new AtlasResidenceEventPublisher(journal, sink, ledger, "fixture");
     await publisher.deliverPending("2026-09-20T05:16:00.000Z");
     const second = await publisher.deliverPending("2026-09-20T05:17:00.000Z");
 
     expect(second.skippedAlreadyDelivered).toBe(1);
     expect(calls).toBe(1);
+  });
+
+
+  it("advances beyond an acknowledged prefix after publisher recreation", async () => {
+    const journal = new InMemoryEventJournal();
+    const ledger = new InMemoryAtlasDeliveryLedger();
+    const later = { ...event, id: "event:later", residenceId: "residence:002" as never };
+    await journal.append(event);
+    await journal.append(later);
+    const delivered: string[] = [];
+    const sink: AtlasEventSink = {
+      async deliver(input) {
+        delivered.push(input.id);
+        return { sourceEventId: input.id, atlasEventId: await atlasEventIdFor(input.id),
+          atlasRecordId: "atlas:record", accepted: true, duplicate: false };
+      }
+    };
+    await new AtlasResidenceEventPublisher(journal, sink, ledger, "fixture")
+      .deliverPending("2026-09-20T05:16:00.000Z", 1);
+    await new AtlasResidenceEventPublisher(journal, sink, ledger, "fixture")
+      .deliverPending("2026-09-20T05:17:00.000Z", 1);
+    expect(delivered).toEqual([event.id, "event:later"]);
+  });
+
+  it("refuses production delivery with in-memory adapters before calling the sink", async () => {
+    const journal = new InMemoryEventJournal();
+    const ledger = new InMemoryAtlasDeliveryLedger();
+    await journal.append(event);
+    let calls = 0;
+    const sink: AtlasEventSink = {
+      async deliver(input) {
+        calls++;
+        return { sourceEventId: input.id, atlasEventId: await atlasEventIdFor(input.id),
+          atlasRecordId: "atlas:record", accepted: true, duplicate: false };
+      }
+    };
+    await expect(new AtlasResidenceEventPublisher(journal, sink, ledger)
+      .deliverPending("2026-09-20T05:16:00.000Z")).rejects.toThrow(/durable/);
+    expect(calls).toBe(0);
+    expect(await ledger.receiptsFor(event.id)).toEqual([]);
+  });
+
+  it("does not record an unacknowledged response as delivered", async () => {
+    const journal = new InMemoryEventJournal();
+    const ledger = new InMemoryAtlasDeliveryLedger();
+    await journal.append(event);
+    const sink: AtlasEventSink = {
+      async deliver(input) {
+        return { sourceEventId: input.id, atlasEventId: await atlasEventIdFor(input.id),
+          atlasRecordId: "atlas:record", accepted: false, duplicate: false };
+      }
+    };
+    const result = await new AtlasResidenceEventPublisher(journal, sink, ledger, "fixture")
+      .deliverPending("2026-09-20T05:16:00.000Z");
+    expect(result).toMatchObject({ delivered: 0, failed: 1 });
+    expect((await ledger.receiptsFor(event.id)).map(receipt => receipt.outcome)).toEqual(["failed"]);
   });
 
   it("posts only opaque references through atlas-event/v1", async () => {
