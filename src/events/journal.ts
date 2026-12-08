@@ -14,6 +14,14 @@ export class HabitatCapacityConflict extends Error {
   }
 }
 
+/** One contiguous page in a stable append-only journal. The cursor is a
+ * zero-based offset; at the current end it wraps to zero on the next sweep. */
+export interface EventJournalPage {
+  readonly start: number;
+  readonly total: number;
+  readonly events: readonly SwarmResidenceEvent[];
+}
+
 export interface EventJournal {
   readonly durability?: "durable" | "in-memory";
   append(event: SwarmResidenceEvent, expectation?: AppendExpectation): Promise<void>;
@@ -24,6 +32,7 @@ export interface EventJournal {
    * deterministic scan. Callers must fail closed when it is unavailable.
    */
   allEvents?(): Promise<readonly SwarmResidenceEvent[]>;
+  readEventPage?(cursor: number, limit: number): Promise<EventJournalPage>;
 }
 
 export class InMemoryEventJournal implements EventJournal {
@@ -105,6 +114,16 @@ export class InMemoryEventJournal implements EventJournal {
 
   async eventsForResidence(residenceId: string): Promise<readonly SwarmResidenceEvent[]> {
     return this.#events.filter(event => event.residenceId === residenceId);
+  }
+
+  async readEventPage(cursor: number, limit: number): Promise<EventJournalPage> {
+    const total = this.#events.length;
+    if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > total ||
+        !Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      throw new Error("invalid journal page request");
+    }
+    const start = cursor === total ? 0 : cursor;
+    return { start, total, events: this.#events.slice(start, start + limit) };
   }
 
   async allEvents(): Promise<readonly SwarmResidenceEvent[]> {

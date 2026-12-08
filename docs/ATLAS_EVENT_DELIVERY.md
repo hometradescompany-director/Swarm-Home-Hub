@@ -77,3 +77,36 @@ This is a single-host synthetic proof, not production storage qualification.
 It rewrites a bounded snapshot; it does not establish scalable pagination,
 distributed ownership, host/power-loss resilience, real Atlas idempotency or
 safe automatic lock recovery. The production durability gate remains closed.
+
+## B2b: bounded paging and sweep ownership contract
+
+Production-mode delivery now requires the durable declarations, a contiguous
+bounded page reader, and an exclusive sweep callback. The callback must cover
+receipt and cursor writes and reject competing owners; this interface is not
+evidence of distributed locking. The in-memory implementation refuses
+overlap within one ledger instance. The disk restart fixture retains its
+fixture-only fallback. A short tail page stops at the end; the next sweep
+wraps unless new append-only rows have arrived. Receipt persistence failure
+aborts without advancing the cursor or writing a misleading failure receipt.
+
+### Proposed storage decision (not activated)
+
+Use a Swarm-owned transactional PostgreSQL database as the candidate for
+multi-host deployment; do not share mutable tables or database authority
+with Atlas. For an isolated single-host runtime, a local SQLite database can
+be considered independently, but is not a distributed ownership mechanism.
+Neither backend is provisioned or certified by this change.
+
+Qualification requires a stable journal identity, gap-free logical positions
+(or an explicitly defined keyset cursor), unique event identities, indexed
+bounded reads, atomic append validation including habitat capacity and
+predecessor checks, and durable receipts and cursor state. A database owner
+must serialize all delivery sweeps across hosts, reject stale writes after
+ownership loss, and prove competing workers and restart behavior in a
+throwaway database. External acknowledgement followed by a local write
+failure is still an ambiguous outcome; retry only under the existing
+idempotency contract. Actual Atlas idempotency requires separate paired proof.
+
+No live database, secrets, network traffic, deployment, or federation
+activation is authorized by this slice. Production readiness remains
+unqualified until a backend implements and passes these acceptance gates.

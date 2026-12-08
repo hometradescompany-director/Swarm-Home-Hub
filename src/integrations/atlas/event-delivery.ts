@@ -22,12 +22,22 @@ export interface AtlasDeliveryLedger {
   append(receipt: AtlasDeliveryReceipt): Promise<void>;
   receiptsFor(sourceEventId: string): Promise<readonly AtlasDeliveryReceipt[]>;
   allReceipts?(): Promise<readonly AtlasDeliveryReceipt[]>;
+  /** Exclusive ownership must cover the entire sweep, including receipt and cursor writes.
+   * Durable implementations must exclude competing processes and fail closed on ownership loss. */
+  withExclusiveSweep?<T>(work: () => Promise<T>): Promise<T>;
 }
 
 export class InMemoryAtlasDeliveryLedger implements AtlasDeliveryLedger {
   #receipts: AtlasDeliveryReceipt[] = [];
   readonly durability = "in-memory" as const;
   #cursor = 0;
+  #sweeping = false;
+
+  async withExclusiveSweep<T>(work: () => Promise<T>): Promise<T> {
+    if (this.#sweeping) throw new Error("delivery sweep already owned");
+    this.#sweeping = true;
+    try { return await work(); } finally { this.#sweeping = false; }
+  }
 
   async readSweepCursor(): Promise<number> { return this.#cursor; }
   async writeSweepCursor(next: number): Promise<void> {
@@ -86,25 +96,44 @@ export class AtlasResidenceEventPublisher {
         (this.journal.durability !== "durable" || this.ledger.durability !== "durable")) {
       throw new Error("production delivery requires durable journal and ledger adapters");
     }
-    if (!this.journal.allEvents) {
-      throw new Error("event journal must expose bounded inspection for Atlas delivery");
+    if (this.mode !== "fixture" &&
+        (!this.journal.readEventPage || !this.ledger.withExclusiveSweep)) {
+      throw new Error("production delivery requires paginated journal and exclusive sweep ownership");
     }
+    const work = () => this.deliverOwned(attemptedAt, limit);
+    return this.ledger.withExclusiveSweep ? this.ledger.withExclusiveSweep(work) : work();
+  }
 
-    const events = await this.journal.allEvents();
+  private async deliverOwned(attemptedAt: string, limit: number): Promise<AtlasDeliverySweep> {
     const cursor = await this.ledger.readSweepCursor();
-    if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > events.length) {
-      throw new Error("delivery cursor does not match the source journal");
+    if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error("invalid delivery cursor");
+    let page;
+    if (this.journal.readEventPage) {
+      page = await this.journal.readEventPage(cursor, limit);
+    } else {
+      // Compatibility for isolated B2a fixtures only. Never used in production.
+      if (!this.journal.allEvents) throw new Error("event journal must expose bounded inspection");
+      const all = await this.journal.allEvents();
+      if (cursor > all.length) throw new Error("delivery cursor does not match the source journal");
+      const start = cursor === all.length ? 0 : cursor;
+      page = { start, total: all.length, events: all.slice(start, start + limit) };
     }
-    if (events.length === 0) return { inspected: 0, delivered: 0, failed: 0, skippedAlreadyDelivered: 0 };
-    const start = cursor % events.length;
+    if (!Number.isSafeInteger(page.total) || page.total < cursor ||
+        page.start !== (cursor === page.total ? 0 : cursor) ||
+        page.events.length !== Math.min(limit, page.total - page.start) ||
+        new Set(page.events.map(event => event.id)).size !== page.events.length) {
+      throw new Error("invalid or inconsistent delivery page");
+    }
+    const events = page.events;
+    const start = page.start;
     let inspected = 0;
     let delivered = 0;
     let failed = 0;
     let skippedAlreadyDelivered = 0;
 
-    for (let offset = 0; offset < Math.min(limit, events.length); offset++) {
-      const index = (start + offset) % events.length;
-      const event = events[index]!;
+    for (let offset = 0; offset < events.length; offset++) {
+      const index = start + offset;
+      const event = events[offset]!;
       const next = index + 1;
       inspected += 1;
 
@@ -115,19 +144,21 @@ export class AtlasResidenceEventPublisher {
         continue;
       }
 
+      let receipt: AtlasDeliveryReceipt;
       try {
         const result = await this.sink.deliver(event);
-        await this.ledger.append(successReceipt(event, result, attemptedAt));
-        delivered += 1;
+        receipt = successReceipt(event, result, attemptedAt);
       } catch (error) {
-        await this.ledger.append({
+        receipt = {
           sourceEventId: event.id,
           attemptedAt,
           outcome: "failed",
           error: error instanceof Error ? error.message : String(error)
-        });
-        failed += 1;
+        };
       }
+      await this.ledger.append(receipt);
+      if (receipt.outcome === "delivered") delivered += 1;
+      else failed += 1;
       // Advance only after the receipt is persisted. A failed cursor write
       // aborts the sweep; replay remains safe by stable event identity.
       await this.ledger.writeSweepCursor(next);
