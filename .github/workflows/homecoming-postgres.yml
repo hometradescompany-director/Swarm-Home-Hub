@@ -1,0 +1,36 @@
+name: homecoming-postgres-candidate
+on:
+  pull_request:
+    paths:
+      - 'storage/postgres/**'
+      - 'tests/postgres/**'
+      - '.github/workflows/homecoming-postgres.yml'
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: synthetic-fixture-only
+          POSTGRES_DB: swarm_homecoming_fixture_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Verify disposable PostgreSQL candidate
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: fixture
+          PGPASSWORD: synthetic-fixture-only
+          SWARM_DISPOSABLE_DB: swarm_homecoming_fixture_ci
+        run: bash tests/postgres/homecoming-proof.sh
