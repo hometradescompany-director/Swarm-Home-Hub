@@ -52,3 +52,28 @@ ordering, and serialize sweep ownership. The current reference adapter remains
 in-memory. Whole-journal inspection is not a scalable paginated storage design.
 Physical process restart tests against a real durable backend, terminal work
 result recovery, and live Atlas pairing remain separate acceptance gates.
+
+## B2a: disk-backed restart fixture
+
+The isolated test adapter in `tests/fixtures/durable-delivery-store.mjs` stores
+synthetic events, delivery receipts and a sweep cursor in a single versioned
+snapshot. It uses an exclusive writer lock, temporary file, file fsync, rename
+and directory fsync. Existing journal validation is replayed before append.
+It deliberately does **not** declare production durability. All sink responses
+are synthetic; no network calls, credentials or live Atlas pairing occur.
+
+Run `node tests/fixtures/durable-delivery-proof.mjs` with Node 22+
+(transform-types support), or `bun tests/fixtures/durable-delivery-proof.mjs`.
+The normal suite also invokes this proof. Independent processes verify:
+- delivery resumes past the acknowledged prefix and receipts survive restart;
+- fixture adapters cannot activate production delivery;
+- abrupt exit after receipt persistence but before cursor advancement leaves
+  a stale lock; a new process refuses until the fixture owner explicitly removes
+  that lock after confirming the old process terminated, then skips the already
+  acknowledged event and continues;
+- invalid JSON refuses rather than reinitializing the persisted state.
+
+This is a single-host synthetic proof, not production storage qualification.
+It rewrites a bounded snapshot; it does not establish scalable pagination,
+distributed ownership, host/power-loss resilience, real Atlas idempotency or
+safe automatic lock recovery. The production durability gate remains closed.
