@@ -96,7 +96,7 @@ export class AtlasResidenceEventPublisher {
         (this.journal.durability !== "durable" || this.ledger.durability !== "durable")) {
       throw new Error("production delivery requires durable journal and ledger adapters");
     }
-    if (this.mode === "production" &&
+    if (this.mode !== "fixture" &&
         (!this.journal.readEventPage || !this.ledger.withExclusiveSweep)) {
       throw new Error("production delivery requires paginated journal and exclusive sweep ownership");
     }
