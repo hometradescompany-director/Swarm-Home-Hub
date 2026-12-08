@@ -15,6 +15,7 @@ export class HabitatCapacityConflict extends Error {
 }
 
 export interface EventJournal {
+  readonly durability?: "durable" | "in-memory";
   append(event: SwarmResidenceEvent, expectation?: AppendExpectation): Promise<void>;
   eventsForResidence(residenceId: string): Promise<readonly SwarmResidenceEvent[]>;
   /**
@@ -26,6 +27,7 @@ export interface EventJournal {
 }
 
 export class InMemoryEventJournal implements EventJournal {
+  readonly durability = "in-memory" as const;
   #events: SwarmResidenceEvent[] = [];
 
   async append(event: SwarmResidenceEvent, expectation?: AppendExpectation): Promise<void> {

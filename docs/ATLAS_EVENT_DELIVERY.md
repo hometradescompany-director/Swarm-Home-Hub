@@ -33,3 +33,22 @@ The included in-memory delivery ledger is a reference adapter for tests and
 embedded runtimes. A production host must provide a durable implementation of
 `AtlasDeliveryLedger`; the publisher semantics do not depend on its storage
 technology.
+
+## Delivery progress and production gate
+
+The publisher defaults to production mode and refuses delivery unless both
+adapters declare durable storage. Local in-memory tests must explicitly select
+fixture mode. A durability declaration is a necessary interface gate, not proof
+of a durable backend or deployed readiness.
+
+The ledger owns a sweep cursor for one stable append-only journal. Each bounded
+sweep advances past acknowledged or failed entries only after recording the
+attempt outcome. A recreated publisher using the same ledger resumes progress;
+a crash before cursor update may replay the same event identity. Success
+requires an accepted or duplicate acknowledgement and a record identity.
+
+A production host must persist cursor and receipts, provide stable journal
+ordering, and serialize sweep ownership. The current reference adapter remains
+in-memory. Whole-journal inspection is not a scalable paginated storage design.
+Physical process restart tests against a real durable backend, terminal work
+result recovery, and live Atlas pairing remain separate acceptance gates.
