@@ -110,3 +110,34 @@ idempotency contract. Actual Atlas idempotency requires separate paired proof.
 No live database, secrets, network traffic, deployment, or federation
 activation is authorized by this slice. Production readiness remains
 unqualified until a backend implements and passes these acceptance gates.
+
+## B2c1: PostgreSQL candidate storage primitives
+
+`storage/postgres/homecoming-candidate.sql` is an isolated, non-production
+schema candidate. It allocates gap-free logical positions under a journal
+row lock, validates predecessor and capacity under that same lock, reads
+bounded consistent pages, and uses a distinct delivery row lock with a
+transaction-identity guard for receipt/cursor operations. A stable generated
+journal identity is persisted in the candidate database. The schema owner is
+the only intended qualification caller; this is not a runtime-role design.
+
+A candidate sweep pins one connection and transaction through completion.
+Competing transactions fail immediately; committed receipts and cursor are
+atomic, and an aborted sweep rolls back both. A remote acknowledgement can
+precede transaction loss, so replay still depends on Atlas idempotency.
+Holding a transaction across remote work has latency and resource costs;
+qualify timeout, connection loss, and lock behavior before selecting this
+approach for a runtime adapter. Never hold an unbounded transaction.
+
+The dedicated pull-request workflow uses a disposable PostgreSQL 16 service
+and synthetic data only. It checks append validation, rollback gaps, page
+wrap, receipt/cursor atomicity, independent-session contention and reconnect.
+Run `bash tests/postgres/homecoming-proof.sh` only against an explicitly
+named, fresh `swarm_homecoming_fixture_*` database. No production connection,
+credentials, role grants, adapter registration, or deployment is included.
+
+Still required: actual TypeScript adapter with pinned connection lifecycle,
+read methods, error mapping, least-privilege runtime role, concurrency and
+abrupt process/connection loss qualification, journal identity binding,
+performance bounds, and paired Atlas idempotency. The production gate stays
+closed. This candidate is not a migration for an existing deployment.
