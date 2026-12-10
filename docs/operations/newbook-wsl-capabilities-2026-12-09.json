@@ -1,0 +1,79 @@
+{
+  "issue": "https://github.com/hometradescompany-director/Swarm-Home-Hub/issues/502",
+  "environment": "NewBook 11 / Ubuntu on WSL 2 / Windows sign-in",
+  "evidenceSource": "Operator-reported terminal observations, 2026-12-08 through 2026-12-09 AEDT. Original receipts retained by the operator.",
+  "sourceCommit": "d41c4fdc340af6cf43f492110f74ccc53baffcd5",
+  "source": "https://github.com/hometradescompany-director/Swarm-Home-Hub/tree/d41c4fdc340af6cf43f492110f74ccc53baffcd5",
+  "bunVersion": "1.4.5",
+  "executable": "dist/swarm-home-bun",
+  "sha256": "d0297dba246731e10c9f096e3bf6abd4ccfa1ced197fa5b229c5edfc974da953",
+  "byteLength": 116369584,
+  "capabilities": [
+    {
+      "capability": "compiled runtime",
+      "status": "observed",
+      "evidence": "331 tests passed across 98 files, zero failures. The compiled lifecycle smoke and playable receipt completed. The running process image hash matched the receipt."
+    },
+    {
+      "capability": "loopback HTTP",
+      "status": "observed",
+      "evidence": "Windows reached /play/health and /play/manifest on port 8080. The guest listener bound 127.0.0.1. The compiled executable rejected a non-loopback bind."
+    },
+    {
+      "capability": "access controls",
+      "status": "observed",
+      "evidence": "The compiled smoke reported refusal of unauthorized mutation and illegal transitions, and preservation of authority denial. Atlas authority was synthetic."
+    },
+    {
+      "capability": "Windows startup",
+      "status": "observed",
+      "evidence": "After Windows reboot and user sign-in, Windows reached /play/health with Ubuntu's terminal closed. The service start followed Windows boot and the invocation changed."
+    },
+    {
+      "capability": "service supervision",
+      "status": "observed",
+      "evidence": "systemd reported enabled, active and running. Manual stop and restart were exercised. The service ran as an ordinary user with NoNewPrivs=1."
+    },
+    {
+      "capability": "service journal",
+      "status": "observed",
+      "evidence": "The prior Ubuntu boot retained service startup and clean shutdown messages."
+    },
+    {
+      "capability": "IP restrictions",
+      "status": "observed with limited scope",
+      "evidence": "The restarted service loaded a persistent drop-in allowing IPv4 and IPv6 loopback and denying all IP ranges by default. Separate transient services tested the policy with an unrestricted non-loopback ping control, a restricted non-loopback timeout and a successful restricted loopback ping. Windows health passed on the restricted probe and on 8080 after reboot. Direct outbound enforcement in the Swarm process was not separately exercised."
+    },
+    {
+      "capability": "temporary live rule failure",
+      "status": "cause unresolved",
+      "evidence": "Windows health failed after changing the running service's IP policy while Ubuntu health succeeded. Clearing the properties and restarting the service did not restore Windows access. A WSL cold start restored it."
+    },
+    {
+      "capability": "application persistence",
+      "status": "in-memory demo",
+      "evidence": "The system journal persisted across Ubuntu boots. The playable runtime uses in-memory application state."
+    },
+    {
+      "capability": "signed node identity",
+      "status": "unverified",
+      "evidence": "The executable digest identifies the tested binary. No signed identity or admission exchange was exercised."
+    },
+    {
+      "capability": "live Atlas federation and verification host",
+      "status": "unverified",
+      "evidence": "The observed endpoint was /play/health. Receiver authentication, durable acceptance, replay, result round trip, revocation and malformed-envelope handling require separate evidence."
+    },
+    {
+      "capability": "native Linux hardware compatibility",
+      "status": "unverified",
+      "evidence": "The notebook evidence covers WSL 2. Live-USB boot and native hardware checks remain open."
+    }
+  ],
+  "historicalCI": {
+    "url": "https://github.com/hometradescompany-director/Swarm-Home-Hub/actions/runs/38725348553",
+    "eventHead": "36ffae0c7b83f0bf618fdee850579cf82186e992",
+    "checkedOutCommit": "75f71be98d70cce114087d3bb119bf96352ef4a3",
+    "provenance": "Historical integration run referenced by issue #502. Separate from operator run at sourceCommit."
+  }
+}
