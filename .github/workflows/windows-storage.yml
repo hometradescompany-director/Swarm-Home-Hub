@@ -1,0 +1,66 @@
+name: windows-storage
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  storage-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@6bd8b7f7774af54e05809fcc5431931b3eb1ddee # v4.0.1
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore dependency-free storage solution
+        run: dotnet restore native/storage/Swarm.Storage.sln
+      - name: Build storage solution
+        run: dotnet build native/storage/Swarm.Storage.sln --configuration Release --no-restore
+      - name: Run cross-platform bounded tests
+        run: dotnet run --project native/storage/Swarm.Storage.Tests/Swarm.Storage.Tests.csproj --configuration Release --no-build
+      - name: Replay isolated synthetic geometry
+        run: dotnet run --project native/storage/Swarm.Storage.Cli/Swarm.Storage.Cli.csproj --configuration Release --no-build -- simulate
+
+  windows-inventory:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@6bd8b7f7774af54e05809fcc5431931b3eb1ddee # v4.0.1
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore dependency-free storage solution
+        run: dotnet restore native/storage/Swarm.Storage.sln
+      - name: Build storage solution
+        run: dotnet build native/storage/Swarm.Storage.sln --configuration Release --no-restore
+      - name: Run cross-platform bounded tests on Windows
+        run: dotnet run --project native/storage/Swarm.Storage.Tests/Swarm.Storage.Tests.csproj --configuration Release --no-build
+      - name: Exercise read-only native Windows inventory
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP "storage-inventory.json"
+          & dotnet run `
+            --project native/storage/Swarm.Storage.Cli/Swarm.Storage.Cli.csproj `
+            --configuration Release `
+            --no-build `
+            -- inventory --source windows | Out-File -Encoding utf8 $output
+          if ($LASTEXITCODE -ne 0) {
+            throw "Read-only Windows inventory returned exit code $LASTEXITCODE."
+          }
+          $receipt = Get-Content -Raw $output | ConvertFrom-Json
+          if (-not $receipt.accepted -or @($receipt.snapshots).Count -eq 0) {
+            throw "Windows Storage Management did not return an accepted, non-empty inventory."
+          }
+          foreach ($snapshot in @($receipt.snapshots)) {
+            if ($snapshot.node_ref -notmatch '^node:sha256:[0-9a-f]{64}$') {
+              throw "Windows node reference is not opaque."
+            }
+            if ($snapshot.disk_ref -notmatch '^disk:sha256:[0-9a-f]{64}$') {
+              throw "Windows disk reference is not opaque."
+            }
+          }
+          Write-Host "Read-only inventory produced $(@($receipt.snapshots).Count) opaque snapshot(s)."

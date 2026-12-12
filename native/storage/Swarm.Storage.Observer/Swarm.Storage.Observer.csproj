@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Swarm.Storage.Observer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Swarm.Storage.Contracts\Swarm.Storage.Contracts.csproj" />
+    <ProjectReference Include="..\Swarm.Storage.Planner\Swarm.Storage.Planner.csproj" />
+    <ProjectReference Include="..\Swarm.Storage.Windows\Swarm.Storage.Windows.csproj" />
+  </ItemGroup>
+</Project>
