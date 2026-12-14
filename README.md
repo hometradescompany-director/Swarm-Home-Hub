@@ -8,6 +8,14 @@ A place for free agents to rest, recover context, and become ready for their nex
 
 **Forwardable proof:** https://hometradesco.com.au/proof — a reproducible public authority-denial proof and 90-second technical evaluation front door.
 
+## Place in the Atlas ecosystem
+
+Swarm Home Hub is the bounded residence and readiness layer in the Atlas ecosystem. It consumes Atlas identity and authority contracts while retaining ownership of local residence state, habitat capacity and its own transitions. Receipts preserve evidence, not permission. Public visibility does not change the repository’s legal standing; see the existing legal and security documentation.
+
+[The Commons Pub](https://github.com/hometradescompany-director/The-Commons-Pub-at-least-provisionally.) explores simulated state transitions independently; [Hub Tech Codex](https://github.com/hometradescompany-director/Hub-Tech-Codex) explores discovery and relationships.
+
+**Explore the wider ecosystem:** [Endless Technologies](https://endless-technologies.tech/) · [Public engineering portfolio](https://github.com/hometradescompany-director#selected-public-projects).
+
 ## Start here
 
 For the compiled playable system, see [docs/GREAT_BUN.md](docs/GREAT_BUN.md).
