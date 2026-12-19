@@ -15,7 +15,7 @@ public final class MainActivityTest extends ActivityInstrumentationTestCase2<Mai
         TextView status = activity.findViewById(R.id.status);
         TextView version = activity.findViewById(R.id.version);
         assertTrue(status.isShown());
-        assertEquals("Offline and unconnected. This companion does not access devices or accounts.", status.getText().toString());
+        assertEquals("Offline and unconnected. Sensor capture requires an explicit tap; no external devices or accounts are accessed.", status.getText().toString());
         assertTrue(version.isShown());
         assertEquals(activity.getString(R.string.build_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.BUILD_TYPE), version.getText().toString());
     }
