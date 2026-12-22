@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Swarm.Storage.Contracts</RootNamespace>
+  </PropertyGroup>
+</Project>

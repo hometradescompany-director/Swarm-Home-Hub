@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Swarm.Storage.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Swarm.Storage.Contracts\Swarm.Storage.Contracts.csproj" />
+    <ProjectReference Include="..\Swarm.Storage.Observer\Swarm.Storage.Observer.csproj" />
+    <ProjectReference Include="..\Swarm.Storage.Planner\Swarm.Storage.Planner.csproj" />
+    <ProjectReference Include="..\Swarm.Storage.Simulator\Swarm.Storage.Simulator.csproj" />
+    <ProjectReference Include="..\Swarm.Storage.Windows\Swarm.Storage.Windows.csproj" />
+  </ItemGroup>
+</Project>

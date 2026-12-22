@@ -74,3 +74,5 @@ export * from "./integrations/commons/adapter.js";
 export * from "./integrations/commons/lifecycle.js";
 
 export type { CommonsExitEvidence } from "./integrations/commons/evidence.js";
+
+export * from "./integrations/storage/continuity-receipt.js";
