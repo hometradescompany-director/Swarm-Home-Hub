@@ -1,0 +1,31 @@
+[Unit]
+Description=Swarm local edge observer (no federation)
+After=network.target
+
+[Service]
+Type=simple
+User=swarm-observer
+Group=swarm-observer
+StateDirectory=swarm-observer
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/bun /opt/swarm-home/scripts/edge-node-observer.mjs run /var/lib/swarm-observer 8787
+Restart=no
+TimeoutStopSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
