@@ -10,4 +10,7 @@
 - Run the residence-phase contract and full repository checks.
 - Use Bun as the canonical installer and script runner; keep `bun.lock` and `package-lock.json` in parity with `package.json`, regenerating the npm lock with npm rather than hand-editing it.
 
-Normal work should arrive through pull requests.
+Normal work should arrive through pull requests. Repository owners must keep
+the platform-enforced `main` protections described in
+[Repository administration](docs/REPOSITORY-ADMINISTRATION.md) active;
+CODEOWNERS and this guide are advisory on their own.
