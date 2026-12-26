@@ -15,6 +15,10 @@ export interface AtlasDeliveryReceipt {
 }
 
 export interface AtlasDeliveryLedger {
+  readonly durability?: "durable" | "in-memory";
+  /** Cursor belongs to this ledger's single, append-only source journal. */
+  readSweepCursor(): Promise<number>;
+  writeSweepCursor(next: number): Promise<void>;
   append(receipt: AtlasDeliveryReceipt): Promise<void>;
   receiptsFor(sourceEventId: string): Promise<readonly AtlasDeliveryReceipt[]>;
   allReceipts?(): Promise<readonly AtlasDeliveryReceipt[]>;
@@ -22,6 +26,14 @@ export interface AtlasDeliveryLedger {
 
 export class InMemoryAtlasDeliveryLedger implements AtlasDeliveryLedger {
   #receipts: AtlasDeliveryReceipt[] = [];
+  readonly durability = "in-memory" as const;
+  #cursor = 0;
+
+  async readSweepCursor(): Promise<number> { return this.#cursor; }
+  async writeSweepCursor(next: number): Promise<void> {
+    if (!Number.isSafeInteger(next) || next < 0) throw new Error("invalid delivery cursor");
+    this.#cursor = next;
+  }
 
   async append(receipt: AtlasDeliveryReceipt): Promise<void> {
     if (!Number.isFinite(Date.parse(receipt.attemptedAt))) {
@@ -50,7 +62,8 @@ export class AtlasResidenceEventPublisher {
   constructor(
     private readonly journal: EventJournal,
     private readonly sink: AtlasEventSink,
-    private readonly ledger: AtlasDeliveryLedger
+    private readonly ledger: AtlasDeliveryLedger,
+    private readonly mode: "fixture" | "production" = "production"
   ) {}
 
   /**
@@ -69,23 +82,36 @@ export class AtlasResidenceEventPublisher {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
       throw new Error("delivery sweep limit must be an integer from 1 to 1000");
     }
+    if (this.mode !== "fixture" &&
+        (this.journal.durability !== "durable" || this.ledger.durability !== "durable")) {
+      throw new Error("production delivery requires durable journal and ledger adapters");
+    }
     if (!this.journal.allEvents) {
       throw new Error("event journal must expose bounded inspection for Atlas delivery");
     }
 
     const events = await this.journal.allEvents();
+    const cursor = await this.ledger.readSweepCursor();
+    if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > events.length) {
+      throw new Error("delivery cursor does not match the source journal");
+    }
+    if (events.length === 0) return { inspected: 0, delivered: 0, failed: 0, skippedAlreadyDelivered: 0 };
+    const start = cursor % events.length;
     let inspected = 0;
     let delivered = 0;
     let failed = 0;
     let skippedAlreadyDelivered = 0;
 
-    for (const event of events) {
-      if (inspected >= limit) break;
+    for (let offset = 0; offset < Math.min(limit, events.length); offset++) {
+      const index = (start + offset) % events.length;
+      const event = events[index]!;
+      const next = index + 1;
       inspected += 1;
 
       const receipts = await this.ledger.receiptsFor(event.id);
       if (receipts.some(receipt => receipt.outcome === "delivered")) {
         skippedAlreadyDelivered += 1;
+        await this.ledger.writeSweepCursor(next);
         continue;
       }
 
@@ -102,6 +128,9 @@ export class AtlasResidenceEventPublisher {
         });
         failed += 1;
       }
+      // Advance only after the receipt is persisted. A failed cursor write
+      // aborts the sweep; replay remains safe by stable event identity.
+      await this.ledger.writeSweepCursor(next);
     }
 
     return { inspected, delivered, failed, skippedAlreadyDelivered };
@@ -115,6 +144,12 @@ function successReceipt(
 ): AtlasDeliveryReceipt {
   if (result.sourceEventId !== event.id) {
     throw new Error("Atlas delivery result source identity mismatch");
+  }
+  if (result.accepted !== true && result.duplicate !== true) {
+    throw new Error("Atlas delivery result was not acknowledged");
+  }
+  if (typeof result.atlasRecordId !== "string" || !result.atlasRecordId.trim()) {
+    throw new Error("Atlas delivery acknowledgement has no record identity");
   }
   return {
     sourceEventId: event.id,
