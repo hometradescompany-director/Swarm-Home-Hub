@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Swarm Home Companion</string>
+    <string name="offline_status">Offline and unconnected. This companion does not access devices or accounts.</string>
+    <string name="build_version">Version %1$s (build %2$d, %3$s)</string>
+</resources>

@@ -92,4 +92,6 @@ installed through deployment secret storage.
 
 The published Lovable URL is currently an administrative hosting seam. A live
 Swarm deployment and explicit environment pairing are still required before it
-represents a production end-to-end federation path.
+represents a production end-to-end federation path. Until a real operator host
+and redacted verification evidence exist, no live endpoint or activation status
+should be claimed for the `kol` / `primary` instance.

@@ -1,0 +1,7 @@
+node_modules/
+.vite/
+dist/
+.swarm-home-browser-artifacts/
+android/.gradle/
+android/**/build/
+android/local.properties

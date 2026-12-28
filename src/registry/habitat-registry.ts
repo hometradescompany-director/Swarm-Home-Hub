@@ -7,7 +7,12 @@ export interface HabitatRegistry {
   list(): Promise<readonly Habitat[]>;
 }
 
-export class InMemoryHabitatRegistry implements HabitatRegistry {
+export interface InsertOnlyHabitatRegistry extends HabitatRegistry {
+  /** Atomically insert a habitat only when its ID is absent. */
+  putIfAbsent(habitat: Habitat): Promise<boolean>;
+}
+
+export class InMemoryHabitatRegistry implements InsertOnlyHabitatRegistry {
   #habitats = new Map<HabitatId, Habitat>();
 
   async get(id: HabitatId): Promise<Habitat | null> {
@@ -16,6 +21,12 @@ export class InMemoryHabitatRegistry implements HabitatRegistry {
 
   async put(habitat: Habitat): Promise<void> {
     this.#habitats.set(habitat.id, Object.freeze({ ...habitat }));
+  }
+
+  async putIfAbsent(habitat: Habitat): Promise<boolean> {
+    if (this.#habitats.has(habitat.id)) return false;
+    this.#habitats.set(habitat.id, Object.freeze({ ...habitat }));
+    return true;
   }
 
   async list(): Promise<readonly Habitat[]> {

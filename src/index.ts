@@ -66,3 +66,11 @@ export * from "./integrations/mcp/client.js";
 export * from "./integrations/execution-provider/adapters.js";
 
 export * from "./policy/federation-peer-qualification.js";
+
+export * from "./integrations/commons/environment.js";
+
+export * from "./integrations/commons/adapter.js";
+
+export * from "./integrations/commons/lifecycle.js";
+
+export type { CommonsExitEvidence } from "./integrations/commons/evidence.js";
